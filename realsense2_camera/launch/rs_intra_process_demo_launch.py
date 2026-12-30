@@ -83,7 +83,7 @@ def generate_launch_description():
         ComposableNodeContainer(
             name='my_container',
             namespace='',
-            package='capa_ros',
+            package='capa_components',
             executable='capa_component_container',
             composable_node_descriptions=[
                 ComposableNode(

@@ -152,7 +152,7 @@ def launch_setup(context, params, param_name_suffix=''):
 
     return [
         ComposableNodeContainer(
-            package='capa_ros',
+            package='capa_components',
             executable='capa_component_container',
             namespace=LaunchConfiguration('camera_namespace' + param_name_suffix),
             name=camera_name + '_container',
