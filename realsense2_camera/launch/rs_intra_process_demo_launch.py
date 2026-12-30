@@ -83,8 +83,8 @@ def generate_launch_description():
         ComposableNodeContainer(
             name='my_container',
             namespace='',
-            package='rclcpp_components',
-            executable='component_container',
+            package='capa_ros',
+            executable='capa_component_container',
             composable_node_descriptions=[
                 ComposableNode(
                     package='realsense2_camera',
