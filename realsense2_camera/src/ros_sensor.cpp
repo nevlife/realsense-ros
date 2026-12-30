@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <ros_sensor.h>
+#include <pthread.h>
 #include <assert.h>
 
 using namespace realsense2_camera;
@@ -72,8 +73,12 @@ RosSensor::RosSensor(rs2::sensor sensor,
     _diagnostics_updater(diagnostics_updater),
     _force_image_default_qos(force_image_default_qos)
 {
-    _frame_callback = [this](rs2::frame frame)
+    // The SDK's thread has the name of the thread that started it. capa finds threads by name.
+    const std::string thread_name = create_graph_resource_name(rs2_to_ros(get_info(RS2_CAMERA_INFO_NAME))).substr(0, 15);
+    _frame_callback = [this, thread_name](rs2::frame frame)
         {
+            thread_local const bool named = pthread_setname_np(pthread_self(), thread_name.c_str()) == 0;
+            (void)named;
             auto stream_type = frame.get_profile().stream_type();
             auto stream_index = frame.get_profile().stream_index();
             stream_index_pair sip{stream_type, stream_index};
