@@ -118,6 +118,15 @@ JPEG_TOPICS = ['color/image_raw', 'depth/image_rect_raw', 'infra1/image_rect_raw
                'infra2/image_rect_raw', 'aligned_depth_to_color/image_raw',
                'aligned_depth_to_infra1/image_raw']
 JPEG_QUALITY = 95
+# The outputs besides the images, remapped with them to /sensing/<camera_name>/output/<topic>.
+STREAMS = ['color', 'depth', 'infra1', 'infra2']
+MOTIONS = ['gyro', 'accel']
+OUTPUT_TOPICS = (
+    ['infra1/image_raw', 'infra2/image_raw', 'depth/color/points', 'imu', 'rgbd'] +
+    [name + '/camera_info' for name in STREAMS + ['aligned_depth_to_color', 'aligned_depth_to_infra1']] +
+    [name + '/metadata' for name in STREAMS + MOTIONS] +
+    [name + '/' + topic for name in MOTIONS for topic in ('sample', 'imu_info')] +
+    ['extrinsics/depth_to_' + name for name in STREAMS + MOTIONS])
 
 def launch_setup(context, params, param_name_suffix=''):
     _config_file = LaunchConfiguration('config_file' + param_name_suffix).perform(context)
@@ -139,9 +148,14 @@ def launch_setup(context, params, param_name_suffix=''):
                 print(f"\033[33mWarning: Parameter '{param_name}' in config file is not supported. Supported parameters are:\n{sorted(supported_params)}\033[0m")
 
     _output = LaunchConfiguration('output' + param_name_suffix)
-    # image_transport names the JPEG quality of a topic after the node and the topic.
     camera_name = LaunchConfiguration('camera_name' + param_name_suffix).perform(context)
-    jpeg_params = {'.' + camera_name + '.' + topic.replace('/', '.') + '.compressed.jpeg_quality':
+    camera_namespace = LaunchConfiguration('camera_namespace' + param_name_suffix).perform(context)
+    output_root = '/sensing/' + camera_name + '/output/'
+    remappings = [('~/' + topic, output_root + topic) for topic in JPEG_TOPICS + OUTPUT_TOPICS]
+    # image_transport names the JPEG quality of a topic after the topic, less as many characters as
+    # the namespace has, remapped or not.
+    param_root = output_root[len('/' + camera_namespace.strip('/')):].replace('/', '.')
+    jpeg_params = {param_root + topic.replace('/', '.') + '.compressed.jpeg_quality':
                    JPEG_QUALITY for topic in JPEG_TOPICS}
     
     if(os.getenv('ROS_DISTRO') == 'foxy'):
@@ -162,7 +176,8 @@ def launch_setup(context, params, param_name_suffix=''):
                     plugin='realsense2_camera::RealSenseNodeFactory',
                     namespace=LaunchConfiguration('camera_namespace' + param_name_suffix),
                     name=camera_name,
-                    parameters=[jpeg_params, params, params_from_file]),
+                    parameters=[jpeg_params, params, params_from_file],
+                    remappings=remappings),
             ],
             output=_output,
             arguments=['--ros-args', '--log-level', LaunchConfiguration('log_level' + param_name_suffix)],
