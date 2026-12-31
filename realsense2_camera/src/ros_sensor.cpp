@@ -55,6 +55,21 @@ void RosSensor::setupErrorCallback()
     });
 }
 
+// The SDK's threads have the name of the thread that started them. capa finds a thread by its name,
+// which one process may have once. Each stream has its thread; infrared 1 and 2 share one.
+static const char * thread_name(rs2_stream stream)
+{
+    switch (stream)
+    {
+        case RS2_STREAM_COLOR: return "rs_color";
+        case RS2_STREAM_DEPTH: return "rs_depth";
+        case RS2_STREAM_INFRARED: return "rs_infra";
+        case RS2_STREAM_GYRO: return "rs_gyro";
+        case RS2_STREAM_ACCEL: return "rs_accel";
+        default: return "rs_frame";
+    }
+}
+
 RosSensor::RosSensor(rs2::sensor sensor,
     std::shared_ptr<Parameters> parameters, 
     std::function<void(rs2::frame)> frame_callback,
@@ -73,13 +88,11 @@ RosSensor::RosSensor(rs2::sensor sensor,
     _diagnostics_updater(diagnostics_updater),
     _force_image_default_qos(force_image_default_qos)
 {
-    // The SDK's thread has the name of the thread that started it. capa finds threads by name.
-    const std::string thread_name = create_graph_resource_name(rs2_to_ros(get_info(RS2_CAMERA_INFO_NAME))).substr(0, 15);
-    _frame_callback = [this, thread_name](rs2::frame frame)
+    _frame_callback = [this](rs2::frame frame)
         {
-            thread_local const bool named = pthread_setname_np(pthread_self(), thread_name.c_str()) == 0;
-            (void)named;
             auto stream_type = frame.get_profile().stream_type();
+            thread_local const int named = pthread_setname_np(pthread_self(), thread_name(stream_type));
+            (void)named;
             auto stream_index = frame.get_profile().stream_index();
             stream_index_pair sip{stream_type, stream_index};
             try
